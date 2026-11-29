@@ -20,7 +20,6 @@ typedef struct
     int32_t time;
 }RX_DATA;
 extern RX_DATA rx_data;
-
 void motor_set_current(Type type,uint8_t id ,float current);
 void motor_send_current();
 void motor_prase_can(uint32_t rec_id,uint8_t*rx_data);

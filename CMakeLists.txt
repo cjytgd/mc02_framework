@@ -34,23 +34,23 @@ enable_language(C ASM)
 # Create an executable object type
 add_executable(${CMAKE_PROJECT_NAME}
 
-        User/Src/bsp_buzzer.c
-        User/Src/bsp_ws2812.c
-        User/Inc/bsp_uart.h
-        User/Src/bsp_uart.c
-        User/Inc/bsp_led.h
-        User/Src/bsp_led.c
-        User/Inc/bsp_can.h
-        User/Src/bsp_can.c
-        User/Inc/bsp_imu.h
-        User/Src/bsp_imu.c
-        User/Inc/bsp_motor.h
-        User/Src/bsp_motor.c
-        User/Src/bsp_pid.c
-        User/Inc/bsp_pid.h
-        User/Inc/bsp_contrl.h
-        User/Src/bsp_contrl.c
-        User/Src/bsp_attitude.c
+        User/Src/device/dev_buzzer.c
+        User/Src/bsp/bsp_ws2812.c
+        User/Inc/bsp/bsp_uart.h
+        User/Src/bsp/bsp_uart.c
+        User/Inc/device/dev_led.h
+        User/Src/device/dev_led.c
+        User/Inc/bsp/bsp_can.h
+        User/Src/bsp/bsp_can.c
+        User/Inc/bsp/bsp_imu.h
+        User/Src/bsp/bsp_imu.c
+        User/Inc/device/dev_motor.h
+        User/Src/device/dev_motor.c
+        User/Src/alg/alg_pid.c
+        User/Inc/alg/alg_pid.h
+        User/Inc/device/dev_contrl.h
+        User/Src/device/dev_contrl.c
+        User/Src/alg/alg_attitude.c
 
 )
 

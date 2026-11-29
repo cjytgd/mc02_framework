@@ -3,7 +3,7 @@
 //
 #include"stdint.h"
 #include"stm32h7xx_hal.h"
-#include"../../User/Inc/bsp_contrl.h"
+#include "../../Inc/device/dev_contrl.h"
 #include"usart.h"
 #include"FreeRTOS.h"
 #include"task.h"
@@ -29,10 +29,10 @@ void contrl_math(uint8_t* buf,uint16_t size) {
     }
 void contrl_check(void)
 {
-    if (xTaskGetTickCount()-contrl_data.time>CONTRL_MIN_WIDE)
-    {
-        contrl_state = Offline;
-    }
+    // if (xTaskGetTickCount()-contrl_data.time>CONTRL_MIN_WIDE)
+    // {
+    //     contrl_state = Offline;
+    // }
 }
 int16_t contrl_getch(int16_t channel)
 {
@@ -40,8 +40,8 @@ int16_t contrl_getch(int16_t channel)
 {
     return 0;
 }
-    buf[channel] = contrl_data.ch[channel];
-    return buf[channel];
+    int16_t val = contrl_data.ch[channel];
+    return val;
 }
 void contrl_update(void)
 {

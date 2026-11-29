@@ -1,9 +1,9 @@
 //
 // Created by zzz on 2026/11/15.
 //
-#include"../../User/Inc/bsp_pid.h"
-#include"../../User/Inc/bsp_can.h"
-#include"../../User/Inc/bsp_motor.h"
+#include "../../Inc/alg/alg_pid.h"
+#include "../../Inc/bsp/bsp_can.h"
+#include "../../Inc/device/dev_motor.h"
 #include"math.h"
 PID pid_angle;
 PID pid_speed;

@@ -1,7 +1,7 @@
 //
 // Created by zzz on 2026/11/3.
 //
-#include "../../User/Inc/bsp_ws2812.h"
+#include "../../Inc/bsp/bsp_ws2812.h"
 #include "stdint.h"
 
 #define WS2812_LowLevel    0xC0     // 0码

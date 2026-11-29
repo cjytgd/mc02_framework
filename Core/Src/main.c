@@ -31,15 +31,15 @@
 /* USER CODE BEGIN Includes */
 //#include "queue.h"
 #include"string.h"
-#include"../../User/Inc/bsp_buzzer.h"
-#include"../../User/Inc/bsp_ws2812.h"
-#include"../../User/Inc/bsp_led.h"
-#include"../../User/Inc/bsp_uart.h"
-#include"../../User/Inc/bsp_can.h"
-#include"../../User/Inc/bsp_imu.h"
-#include"../../User/Inc/bsp_contrl.h"
+#include "../../User/Inc/device/dev_buzzer.h"
+#include "../../User/Inc/bsp/bsp_ws2812.h"
+#include "../../User/Inc/device/dev_led.h"
+#include "../../User/Inc/bsp/bsp_uart.h"
+#include "../../User/Inc/bsp/bsp_can.h"
+#include "../../User/Inc/bsp/bsp_imu.h"
+#include "../../User/Inc/device/dev_contrl.h"
 
-#include"../../User/Inc/bsp_attitude.h"
+#include "../../User/Inc/alg/alg_attitude.h"
 //#include"FreeRTOSConfig.h"
 #include"stdio.h"
 /* USER CODE END Includes */
@@ -128,10 +128,12 @@ int main(void)
   bsp_led_init();
    uart_init(&huart7);
    bsp_can_init();
-   IMU_Init();
+  IMU_Init();
   contrl_init();
   Attitude_Init();
-  /* 打印一次芯片 ID，确认 SPI 通路是否正常：正常应为 ACC=0x1E, GYRO=0x0F */
+  /* 打印一次芯片 ID，确认 SPI 通路是否正常：正常应为 ACC=0x1E, GYRO=0x0F。
+   * 注意：IMU 初始化现在是后台非阻塞的，必须等 IMU_IsReady() == 1（通常在
+   * 调度器启动后的任务里，约 230ms 后）再读，否则只会打印 0x00 / 0x00。 */
   //uart_start("ACC ID: 0x%02X, GYRO ID: 0x%02X\r\n", IMU_ReadReg(1, 0x00), IMU_ReadReg(0, 0x00));
 
 

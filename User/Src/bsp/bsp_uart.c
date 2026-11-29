@@ -2,15 +2,15 @@
 // Created by zzz on 2026/11/4.
 //
 #include "main.h"
-#include"../../User/Inc/bsp_uart.h"
+#include "../../Inc/bsp/bsp_uart.h"
 #include<stdarg.h>
 #include"stdio.h"
 #include"string.h"
 #include"usart.h"
-#include"../../User/Inc/bsp_buzzer.h"
-#include"../../User/Inc/bsp_led.h"
-#include"../../User/Inc/bsp_pid.h"
-#include"../../User/Inc/bsp_contrl.h"
+#include "../../Inc/device/dev_buzzer.h"
+#include "../../Inc/device/dev_led.h"
+#include "../../Inc/alg/alg_pid.h"
+#include "../../Inc/device/dev_contrl.h"
 #define uart huart7
 #define UART1 huart5
 #define UART UART7

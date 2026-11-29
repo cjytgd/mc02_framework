@@ -26,14 +26,14 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include"../../User/Inc/bsp_motor.h"
-#include"../../User/Inc/bsp_uart.h"
-#include"../../User/Inc/bsp_led.h"
-#include"../../User/Inc/bsp_pid.h"
-#include"../../User/Inc/bsp_can.h"
-#include"../../User/Inc/bsp_contrl.h"
-#include"../../User/Inc/bsp_imu.h"
-#include"../../User/Inc/bsp_attitude.h"
+#include "../../User/Inc/device/dev_motor.h"
+#include "../../User/Inc/bsp/bsp_uart.h"
+#include "../../User/Inc/device/dev_led.h"
+#include "../../User/Inc/alg/alg_pid.h"
+#include "../../User/Inc/bsp/bsp_can.h"
+#include "../../User/Inc/device/dev_contrl.h"
+#include "../../User/Inc/bsp/bsp_imu.h"
+#include "../../User/Inc/alg/alg_attitude.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -188,10 +188,11 @@ void motorTask(void *argument)
   /* Infinite loop */
   TickType_t xLastWakeTime = xTaskGetTickCount();
   pid_set_angle(1.1f,0.00f,0.0f);
-  pid_set_speed(3.0f,0.6f,0.0f);
+  pid_set_speed(3.5344f,0.6f,0.4f);
   for(;;)
   { contrl_check();
     contrl_update();
+    //motor_set_current(M3508,2,1000);
     switch (contrl_state)
     {
     case Offline:
@@ -202,7 +203,7 @@ void motorTask(void *argument)
       motor_set_current(M3508,2,0);
       break;
     case Normal:
-      int16_t ch = contrl_getch(0);
+      int16_t ch =  contrl_data.ch[0];
       target_speed =  ch * 1.5f;
       float n_speed = rx_data.speed ;
       float output = pid_math_speed(target_speed,n_speed ,0.001f,0.9f);
@@ -237,7 +238,7 @@ void motorTask(void *argument)
       int16_t error =pid_angle.error;
       int8_t d = contrl_data.s2;
       int16_t contrl_speed = 1.5f;
-      uart_start("%d,%d,%d\r\n",(int16_t)attitude_data.roll,(int16_t)attitude_data.pitch,(int16_t)attitude_data.yaw);
+      uart_start("%d,%d,%d\r\n",(int16_t)current_speed,(int16_t)target_speed,(int16_t)attitude_data.yaw);
       osDelay(1);
     }
     /* USER CODE END UartTask */
@@ -257,13 +258,13 @@ void motorTask(void *argument)
 
     for(;;)
     {uint32_t now = xTaskGetTickCount();
-      if (now - rx_data.time > pdMS_TO_TICKS(1000)) {
-        bsp_led_task(2000);
-        bsp_led_set(normal,0,250,0);
-      }
-      else {
-        bsp_led_task(2000);
-        bsp_led_set(normal,0,250,0);
+       if (now - rx_data.time > pdMS_TO_TICKS(1000)) {
+         bsp_led_task(20000);
+         bsp_led_set(normal,0,250,0);
+       }
+       else {
+         bsp_led_task(2000);
+         bsp_led_set(normal,0,250,0);
       }
 
       // if (now - contrl_data.time > pdMS_TO_TICKS(1000)) {

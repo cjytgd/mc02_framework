@@ -2,14 +2,18 @@
 // Created by zzz on 2026/11/23.
 //
 //  BMI088 姿态解算：误差状态四元数 EKF（ESKF）
-//  详细说明见 bsp_attitude.h
+//  详细说明见 alg_attitude.h
+//
+//  实时性：本文件不使用任何阻塞等待（没有 HAL_Delay / while 等待）。
+//  上电零偏标定放在 Attitude_UpdateWithDt() 里逐样本完成，
+//  Attitude_Init() 立即返回，不会卡住启动流程。
 //
 
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
 
-#include "../../User/Inc/bsp_attitude.h"
+#include "../../Inc/alg/alg_attitude.h"
 
 #define ATTITUDE_PI             3.14159265358979323846f
 #define ATTITUDE_DEG2RAD        (ATTITUDE_PI / 180.0f)
@@ -26,6 +30,16 @@ static float s_bias[3] = {0.0f, 0.0f, 0.0f};      /* rad/s */
 
 /* ========================= 误差状态协方差 ========================= */
 static float s_P[ATTITUDE_EKF_N][ATTITUDE_EKF_N];
+
+/* ========================= 非阻塞标定状态 =========================
+ * 0 = 正在采集零偏样本，1 = EKF 正常输出。
+ * 每调用一次 Attitude_Update 只处理一个样本，绝不阻塞。
+ */
+static uint8_t s_state = ATTITUDE_STATE_CALI;
+static uint16_t s_cali_discard = 0U;
+static uint16_t s_cali_samples = 0U;
+static float s_cali_acc_sum[3] = {0.0f, 0.0f, 0.0f};
+static float s_cali_gyro_sum[3] = {0.0f, 0.0f, 0.0f};
 
 /* ========================= 矩阵工作区 =========================
  * 全部放静态区，避免在 1kHz 任务栈上反复分配 6x6 矩阵。
@@ -573,7 +587,111 @@ static uint8_t attitude_state_sane(void) {
     return 1U;
 }
 
-/* ========================= 对外接口 ========================= */
+/* ========================= 非阻塞零偏标定 =========================
+ * 用状态机代替原来 Attitude_CalibrateGyro() 里的
+ * for + HAL_Delay(1) 阻塞采样：每次 Update 只吃一个样本，
+ * 样本数够了就自动计算零偏、做加速度对齐并切到 EKF。
+ */
+
+/* 只清累加器，不改变运行状态 */
+static void attitude_cali_reset_accum(void) {
+    uint8_t i;
+
+    s_cali_discard = 0U;
+    s_cali_samples = 0U;
+
+    for (i = 0U; i < 3U; i++) {
+        s_cali_acc_sum[i] = 0.0f;
+        s_cali_gyro_sum[i] = 0.0f;
+    }
+
+    attitude_data.cali_count = 0U;
+}
+
+/* 开始（或重新开始）标定，立即返回 */
+static void attitude_cali_begin(void) {
+    s_state = ATTITUDE_STATE_CALI;
+    attitude_data.ready = 0U;
+    attitude_data.accel_used = 0U;
+    attitude_data.state = ATTITUDE_STATE_CALI;
+    attitude_data.count = 0U;
+    attitude_cali_reset_accum();
+}
+
+/* 静止判断：角速度超过门限认为有人在动，样本作废 */
+static uint8_t attitude_gyro_is_still(const float gyro_rad[3]) {
+    const float limit = ATTITUDE_GYRO_CALI_MAX_DPS * ATTITUDE_DEG2RAD;
+    const float limit2 = limit * limit;
+    const float g2 = gyro_rad[0] * gyro_rad[0]
+                   + gyro_rad[1] * gyro_rad[1]
+                   + gyro_rad[2] * gyro_rad[2];
+
+    return (g2 <= limit2) ? 1U : 0U;
+}
+
+/* 标定样本处理：调用一次 = 处理一个样本，绝不阻塞 */
+static void attitude_cali_feed(const float acc[3], const float gyro_rad[3]) {
+    float n;
+    float inv;
+    uint8_t i;
+
+    n = sqrtf(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]);
+    attitude_data.accel_norm = n;
+    attitude_data.accel_used = 0U;
+
+    /* 丢掉上电后的前几十个样本，等 BMI088 内部滤波器稳定 */
+    if (s_cali_discard < ATTITUDE_GYRO_CALI_DISCARD) {
+        s_cali_discard++;
+        return;
+    }
+
+    /* 模长异常（掉落/撞击/严重加减速）或明显晃动：清零重来，等下一帧 */
+    if ((!isfinite(n))
+        || (n < 0.5f * ATTITUDE_GRAVITY)
+        || (n > 1.5f * ATTITUDE_GRAVITY)
+        || (attitude_gyro_is_still(gyro_rad) == 0U)) {
+        attitude_cali_reset_accum();
+        return;
+    }
+
+    for (i = 0U; i < 3U; i++) {
+        s_cali_acc_sum[i] += acc[i];
+        s_cali_gyro_sum[i] += gyro_rad[i];
+    }
+
+    s_cali_samples++;
+    attitude_data.cali_count = s_cali_samples;
+
+    if (s_cali_samples < ATTITUDE_GYRO_CALI_SAMPLES) {
+        return;
+    }
+
+    /* 样本攒够：求平均 -> 陀螺零偏（已是 rad/s） */
+    inv = 1.0f / (float) s_cali_samples;
+    for (i = 0U; i < 3U; i++) {
+        s_cali_acc_sum[i] *= inv;
+        s_cali_gyro_sum[i] *= inv;
+        s_bias[i] = s_cali_gyro_sum[i];
+    }
+
+    /* 用平均加速度做初始 roll/pitch 对齐，yaw 取 0 */
+    attitude_align_from_accel(s_cali_acc_sum);
+    ekf_reset_covariance();
+
+    attitude_data.accel_norm = sqrtf(s_cali_acc_sum[0] * s_cali_acc_sum[0]
+                                   + s_cali_acc_sum[1] * s_cali_acc_sum[1]
+                                   + s_cali_acc_sum[2] * s_cali_acc_sum[2]);
+    attitude_data.count = 0U;
+    attitude_data.time = HAL_GetTick();
+    attitude_data.accel_used = 0U;
+    attitude_data.ready = 1U;
+    attitude_data.state = ATTITUDE_STATE_RUN;
+
+    s_state = ATTITUDE_STATE_RUN;
+    attitude_cali_reset_accum();
+    attitude_data.cali_count = ATTITUDE_GYRO_CALI_SAMPLES;
+}
+
 
 void Attitude_Reset(void) {
     s_q[0] = 1.0f;
@@ -589,7 +707,9 @@ void Attitude_Reset(void) {
 
     memset(&attitude_data, 0, sizeof(attitude_data));
     attitude_data.q[0] = 1.0f;
-    attitude_data.ready = 0U;
+
+    /* 重新进入非阻塞标定，ready 等样本攒够后自动置 1 */
+    attitude_cali_begin();
 
     if (s_dwt_ok != 0U) {
         s_dwt_last = DWT->CYCCNT;
@@ -597,52 +717,8 @@ void Attitude_Reset(void) {
 }
 
 uint8_t Attitude_CalibrateGyro(void) {
-    IMU_Data_t imu;
-    float sum_acc[3] = {0.0f, 0.0f, 0.0f};
-    float sum_gyro[3] = {0.0f, 0.0f, 0.0f};
-    float acc[3];
-    float gyro[3];
-    float inv;
-    uint32_t i;
-    uint8_t j;
-
-    /* 丢掉上电后的前几十个样本，等 BMI088 内部滤波器稳定 */
-    for (i = 0U; i < ATTITUDE_GYRO_CALI_DISCARD; i++) {
-        IMU_GetData(&imu);
-        HAL_Delay(1U);
-    }
-
-    for (i = 0U; i < ATTITUDE_GYRO_CALI_SAMPLES; i++) {
-        IMU_GetData(&imu);
-        attitude_map(&imu, acc, gyro);
-
-        for (j = 0U; j < 3U; j++) {
-            sum_acc[j] += acc[j];
-            sum_gyro[j] += gyro[j];
-        }
-        HAL_Delay(1U);
-    }
-
-    inv = 1.0f / (float) ATTITUDE_GYRO_CALI_SAMPLES;
-
-    for (j = 0U; j < 3U; j++) {
-        sum_acc[j] *= inv;
-        sum_gyro[j] *= inv;
-        s_bias[j] = sum_gyro[j] * ATTITUDE_DEG2RAD;
-    }
-
-    attitude_align_from_accel(sum_acc);
-    ekf_reset_covariance();
-
-    attitude_data.accel_norm = sqrtf(sum_acc[0] * sum_acc[0]
-                                   + sum_acc[1] * sum_acc[1]
-                                   + sum_acc[2] * sum_acc[2]);
-    attitude_data.count = 0U;
-    attitude_data.time = HAL_GetTick();
-    attitude_data.ready = 1U;
-    attitude_data.accel_used = 0U;
-
-    attitude_publish();
+    /* 只清累加器并立即返回：样本在后续 Attitude_Update 里逐帧采集 */
+    attitude_cali_begin();
 
     if (s_dwt_ok != 0U) {
         s_dwt_last = DWT->CYCCNT;
@@ -655,13 +731,11 @@ uint8_t Attitude_Init(void) {
     attitude_dwt_init();
     Attitude_Reset();
 
-    /* 芯片 ID 不对时不信任标定数据，直接返回错误 */
-    if (IMU_CheckID() != 0U) {
-        attitude_data.ready = 0U;
-        return 1U;
-    }
-
-    return Attitude_CalibrateGyro();
+    /* 本模块不访问 SPI / 串口 / CAN，也不做任何阻塞等待：
+     * BMI088 的芯片 ID 校验和寄存器配置由 IMU_GetData() 分步推进（非阻塞），
+     * 这里只初始化 DWT 计时并把滤波器切到非阻塞标定状态，立即返回。
+     * 返回值保留为 0，兼容原有调用方。 */
+    return 0U;
 }
 
 void Attitude_UpdateWithDt(const IMU_Data_t *imu, float dt_s) {
@@ -683,6 +757,14 @@ void Attitude_UpdateWithDt(const IMU_Data_t *imu, float dt_s) {
     attitude_map(imu, acc, gyro_dps);
     for (i = 0U; i < 3U; i++) {
         gyro_rad[i] = gyro_dps[i] * ATTITUDE_DEG2RAD;
+    }
+
+    /* 标定阶段：每帧只累加一个样本，累够后自动切到 EKF，全程不阻塞 */
+    if (s_state != ATTITUDE_STATE_RUN) {
+        attitude_cali_feed(acc, gyro_rad);
+        attitude_data.time = HAL_GetTick();
+        attitude_publish();
+        return;
     }
 
     eskf_predict(gyro_rad, dt_s);

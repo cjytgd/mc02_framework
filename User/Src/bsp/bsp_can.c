@@ -3,8 +3,8 @@
 //
 
 #include"fdcan.h"
-#include"../../User/Inc/bsp_can.h"
-#include"../../User/Inc/bsp_motor.h"
+#include "../../Inc/bsp/bsp_can.h"
+#include "../../Inc/device/dev_motor.h"
 #include "FreeRTOS.h"
 #include"task.h"
 // #include"FreeRTOSConfig.h"
@@ -146,7 +146,7 @@ uint8_t fdcanx_receive(hcan_t *hfdcan, uint16_t *rec_id, uint8_t *buf)
 
 
 
-uint8_t rx_data1[8];
+__attribute__((aligned(4))) uint8_t rx_data1[8];
 uint16_t rec_id1;
 void fdcan1_rx_callback(void) {
 	fdcanx_receive(&hfdcan1, &rec_id1, rx_data1);

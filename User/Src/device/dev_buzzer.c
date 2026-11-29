@@ -1,7 +1,7 @@
 //
 // Created by zzz on 2026/11/3.
 //
-#include"../../User/Inc/bsp_buzzer.h"
+#include "../../Inc/device/dev_buzzer.h"
 #include"main.h"
 #include"tim.h"
 #define TIM htim12

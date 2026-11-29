@@ -4,7 +4,7 @@
 
 #ifndef MC02_1_BSP_LED_H
 #define MC02_1_BSP_LED_H
-#include"bsp_ws2812.h"
+#include "../bsp/bsp_ws2812.h"
 typedef enum {
     init,//表示未工作
     normal,//状态正常用红灯呼吸表示

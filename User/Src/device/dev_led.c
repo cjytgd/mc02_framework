@@ -2,8 +2,8 @@
 // Created by zzz on 2026/11/7.
 //
 #include "main.h"
-#include"../../User/Inc/bsp_led.h"
-#include"../../User/Inc/bsp_ws2812.h"
+#include "../../Inc/device/dev_led.h"
+#include "../../Inc/bsp/bsp_ws2812.h"
 #include"math.h"
 #define FLASH_FRG 500
 led_state mode = init;
