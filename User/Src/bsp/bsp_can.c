@@ -21,15 +21,23 @@
 
 extern uint8_t motor_set_uart;
 volatile float count = 0.0f;
-void bsp_can_init(void)
+static FDCAN_HandleTypeDef*fdcan_handle[FDCAN_MAX]={0};
+int8_t bsp_can_register(CAN_ID_t ch_id,FDCAN_HandleTypeDef *hfdcan)
 {
+	if (ch_id >= FDCAN_MAX){return 0;}
+	fdcan_handle[ch_id] = hfdcan;
+	return 0;
+
+}
+void bsp_can_init(CAN_ID_t ch_id){
+	if (ch_id >= FDCAN_MAX ){return;}
 	can_filter_init();
-	HAL_FDCAN_Start(&hfdcan1);
-	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
-	// HAL_FDCAN_Start(&hfdcan2);
-	// HAL_FDCAN_ActivateNotification(&hfdcan2, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0)
-	// HAL_FDCAN_Start(&hfdcan3);
-	// HAL_FDCAN_ActivateNotification(&hfdcan3, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0)
+	HAL_FDCAN_Start(fdcan_handle[fdcan1]);
+	HAL_FDCAN_ActivateNotification(fdcan_handle[fdcan1], FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+	HAL_FDCAN_Start(fdcan_handle[fdcan2]);
+	HAL_FDCAN_ActivateNotification(fdcan_handle[fdcan2], FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
+	 HAL_FDCAN_Start(fdcan_handle[fdcan3]);
+	 HAL_FDCAN_ActivateNotification(fdcan_handle[fdcan3], FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
 
 }
 /**
@@ -50,13 +58,16 @@ void can_filter_init(void)
 	fdcan_filter.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;           //过滤器0关联到FIFO0
 	fdcan_filter.FilterID1 = 0x00;
 	fdcan_filter.FilterID2 = 0x00;
-
-	HAL_FDCAN_ConfigFilter(&hfdcan1,&fdcan_filter); 		 				  //接收ID2
-	//拒绝接收匹配不成功的标准ID和扩展ID,不接受远程帧
-	HAL_FDCAN_ConfigGlobalFilter(&hfdcan1,FDCAN_REJECT,FDCAN_REJECT,FDCAN_REJECT_REMOTE,FDCAN_REJECT_REMOTE);
-	HAL_FDCAN_ConfigFifoWatermark(&hfdcan1, FDCAN_CFG_RX_FIFO0, 1);
-//	HAL_FDCAN_ConfigFifoWatermark(&hfdcan1, FDCAN_CFG_RX_FIFO1, 1);
-//	HAL_FDCAN_ActivateNotification(&hfdcan1, FDCAN_IT_TX_COMPLETE, FDCAN_TX_BUFFER0);
+	for (int i = 0;i < FDCAN_MAX;i++)
+	{
+		if(fdcan_handle[i]==NULL){continue;}
+		HAL_FDCAN_ConfigFilter(fdcan_handle[i],&fdcan_filter); 		 				  //接收ID2
+		//拒绝接收匹配不成功的标准ID和扩展ID,不接受远程帧
+		HAL_FDCAN_ConfigGlobalFilter(fdcan_handle[i],FDCAN_REJECT,FDCAN_REJECT,FDCAN_REJECT_REMOTE,FDCAN_REJECT_REMOTE);
+		HAL_FDCAN_ConfigFifoWatermark(fdcan_handle[i], FDCAN_CFG_RX_FIFO0, 1);
+		HAL_FDCAN_ConfigFifoWatermark(fdcan_handle[i], FDCAN_CFG_RX_FIFO1, 1);
+		HAL_FDCAN_ActivateNotification(fdcan_handle[i], FDCAN_IT_TX_COMPLETE, FDCAN_TX_BUFFER0);
+	}
 }
 /**
 ************************************************************************
@@ -149,7 +160,7 @@ uint8_t fdcanx_receive(hcan_t *hfdcan, uint16_t *rec_id, uint8_t *buf)
 __attribute__((aligned(4))) uint8_t rx_data1[8];
 uint16_t rec_id1;
 void fdcan1_rx_callback(void) {
-	fdcanx_receive(&hfdcan1, &rec_id1, rx_data1);
+	fdcanx_receive(fdcan_handle[fdcan1], &rec_id1, rx_data1);
 
 	motor_prase_can(rec_id1,rx_data1);
 	}
@@ -160,31 +171,47 @@ void fdcan1_rx_callback(void) {
 
 	uint8_t rx_data2[8] = {0};
 	uint16_t rec_id2;
-	// void fdcan2_rx_callback(void)
-	// {
-	// 	fdcanx_receive(&hfdcan2, &rec_id2, rx_data2);
-	// }
-	// uint8_t rx_data3[8] = {0};
-	// uint16_t rec_id3;
-	// void fdcan3_rx_callback(void)
-	// {
-	// 	fdcanx_receive(&hfdcan3, &rec_id3, rx_data3);
-
-
-
-	void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
+	void fdcan2_rx_callback(void)
 	{
-		if(hfdcan == &hfdcan1)
-		{
-			fdcan1_rx_callback();
-		}
-		// if(hfdcan == &hfdcan2)
-		// {
-		// 	fdcan2_rx_callback();
-		// }
-		// if(hfdcan == &hfdcan3)
-		// {
-		// 	fdcan3_rx_callback();
-		// }
+		fdcanx_receive(fdcan_handle[fdcan2], &rec_id2, rx_data2);
 	}
+	uint8_t rx_data3[8] = {0};
+	uint16_t rec_id3;
+	void fdcan3_rx_callback(void)
+	{
+		fdcanx_receive(fdcan_handle[fdcan3], &rec_id3, rx_data3);
+	}
+
+
+
+		void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
+		{
+			if(hfdcan == &hfdcan1)
+			{
+				fdcan1_rx_callback();
+			}
+			if(hfdcan == fdcan_handle[fdcan2])
+			{
+				fdcan2_rx_callback();
+			}
+			if(hfdcan == fdcan_handle[fdcan3])
+			{
+				fdcan3_rx_callback();
+			}
+		}
+        int8_t  bsp_can_send(CAN_ID_t ch_id, uint16_t id, uint8_t *data, uint32_t len)
+	{
+		if (ch_id >= FDCAN_MAX ){return 0;}
+		int8_t current = fdcanx_send_data(fdcan_handle[ch_id], id, data,  len);
+		return current;
+
+	}
+    int8_t bsp_can_check(CAN_ID_t ch_id)
+	{
+		if (ch_id >= FDCAN_MAX ){return 0;};
+		int8_t val = (uint8_t)HAL_FDCAN_GetTxFifoFreeLevel(fdcan_handle[ch_id]);
+		return val;
+	}
+
+
 

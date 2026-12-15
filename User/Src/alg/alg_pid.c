@@ -7,7 +7,10 @@
 #include"math.h"
 PID pid_angle;
 PID pid_speed;
-
+void PID_Init(UART_ID_t id){
+    is_pid[id] = 1;
+    uart_rx_id( id,(uint8_t*)re_buf,sizeof(re_buf));
+}
 void pid_set_speed( float kp_v, float ki_v, float kd_v) {
      pid_speed.kp = kp_v;
      pid_speed.ki = ki_v;

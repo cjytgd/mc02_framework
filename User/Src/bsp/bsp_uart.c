@@ -11,111 +11,177 @@
 #include "../../Inc/device/dev_led.h"
 #include "../../Inc/alg/alg_pid.h"
 #include "../../Inc/device/dev_contrl.h"
-#define uart huart7
-#define UART1 huart5
-#define UART UART7
-#define U_CONTRL UART5
-char re_buf[128];
-char tx_buf[128];
+#define MAX 128
+#define UART_RX_MAX 128
+char re_buf[128];//保留原有全局符号，兼容头文件/外部引用
 uint8_t motor_set_uart = 1;
-static volatile uint8_t busy = 0;
 uint8_t i = 1;
 uint16_t speed = 0;
+static UART_HandleTypeDef*uart_handle[UART_MAX] ={0};
+static uint8_t uart_tx_buf[UART_MAX][MAX];//给每个串口配置专门的发送区
+static volatile uint8_t uart_busy[UART_MAX] = {0};//每个串口的DMA发送忙标志
+static uint8_t uart_rx_buf[UART_MAX][UART_RX_MAX];//给每个串口配置专门的接收区，避免多个串口共用一个缓冲区
+static uint16_t uart_rx_size[UART_MAX] = {0};       //每个串口DMA接收的缓冲区长度
+uint8_t is_pid[UART_MAX] = {0};
+uint8_t is_contrl[UART_MAX] = {0};
+/* 根据句柄反查串口编号，找不到返回-1 */
+static int uart_get_id(UART_HandleTypeDef *huart)
+{
+    for (int j = 0; j < UART_MAX; j++)
+    {
+        if (uart_handle[j] == huart)
+        {
+            return j;
+        }
+    }
+    return -1;
+}
+/* 用该串口自己的接收数组和长度重新开启DMA+空闲中断接收 */
+static void uart_rx_start(UART_ID_t id)
+{
+    if (id >= UART_MAX){return;}
+    UART_HandleTypeDef *huart = uart_handle[id];
+    if (huart == NULL){return;}
+    uint16_t size = uart_rx_size[id];
+    if (size == 0 || size > UART_RX_MAX)
+    {
+        size = UART_RX_MAX;
+        uart_rx_size[id] = size;
+    }
+    HAL_UARTEx_ReceiveToIdle_DMA(huart, uart_rx_buf[id], size);
+}
+void uart_register(UART_ID_t id,UART_HandleTypeDef * huart)
+{
+    if (id >= UART_MAX){return;}
+    uart_handle[id] =huart;
+}
 void uart_init(UART_HandleTypeDef * huart) {
-    HAL_UARTEx_ReceiveToIdle_DMA(huart,(uint8_t*)re_buf,sizeof(re_buf));
-
+    int id = uart_get_id(huart);
+    if (id < 0){return;}
+    if (uart_rx_size[id] == 0)
+    {
+        uart_rx_size[id] = UART_RX_MAX;
+    }
+    uart_rx_start((UART_ID_t)id);
 }
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
-    if(huart->Instance == U_CONTRL) {
-        contrl_math(buf,Size);
-        HAL_UARTEx_ReceiveToIdle_DMA(huart,(uint8_t*)buf,sizeof(buf));
+    int id = uart_get_id(huart);
+    if (id < 0){return;}
+    uint8_t *rx_buf = uart_rx_buf[id];
+    uint16_t rx_max = uart_rx_size[id];
+    if (rx_max == 0 || rx_max > UART_RX_MAX){rx_max = UART_RX_MAX;}
+    uint8_t need_restart = 0;
 
+    if (is_contrl[id] == 1)
+    {
+        contrl_math(rx_buf,Size);
+        need_restart = 1;
     }
-    if(huart->Instance == UART) {
+    if(is_pid[id] == 1) {
         //数据溢出进行闪烁红灯警报
-        if (Size >= sizeof(re_buf)) {
+        if (Size >= rx_max) {
             bsp_led_set(error,250,0,0);
         }else{
-            re_buf[Size] = '\0';//强赛一个结束符
+            rx_buf[Size] = '\0';//强赛一个结束符
             //大写为速度，小写为角度
-            if (re_buf[0] == 'p') {
-                while (re_buf[i]>='0' && re_buf[i]<='9') {
-                    speed=speed*10+re_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
+            if (rx_buf[0] == 'p') {
+                while (rx_buf[i]>='0' && rx_buf[i]<='9') {
+                    speed=speed*10+rx_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
                     i++;
                     pid_set_angle(speed,pid_angle.ki,pid_angle.kd);}
             }
-                else if(re_buf[0] == 'i') {
-                    while (re_buf[i]>='0' && re_buf[i]<='9') {
-                        speed=speed*10+re_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
+                else if(rx_buf[0] == 'i') {
+                    while (rx_buf[i]>='0' && rx_buf[i]<='9') {
+                        speed=speed*10+rx_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
                         i++;
                         pid_set_angle(pid_angle.kp,speed,pid_angle.kd);}
                 }
-                else if(re_buf[0] == 'd') {
-                    while (re_buf[i]>='0' && re_buf[i]<='9') {
-                        speed=speed*10+re_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
+                else if(rx_buf[0] == 'd') {
+                    while (rx_buf[i]>='0' && rx_buf[i]<='9') {
+                        speed=speed*10+rx_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
                         i++;
                         pid_set_angle(pid_angle.kp,pid_angle.ki,speed);}
                 }
-            else if(re_buf[0] == 'P') {
-                    while (re_buf[i]>='0' && re_buf[i]<='9') {
-                        speed=speed*10+re_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
+            else if(rx_buf[0] == 'P') {
+                    while (rx_buf[i]>='0' && rx_buf[i]<='9') {
+                        speed=speed*10+rx_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
                         i++;
                         pid_set_speed(speed,pid_speed.ki,pid_speed.kd);}
                 }
-            else if(re_buf[0] == 'I') {
-                while (re_buf[i]>='0' && re_buf[i]<='9') {
-                    speed=speed*10+re_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
+            else if(rx_buf[0] == 'I') {
+                while (rx_buf[i]>='0' && rx_buf[i]<='9') {
+                    speed=speed*10+rx_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
                     i++;
                     pid_set_speed(pid_speed.kp,speed,pid_speed.kd);}
             }
-            else if(re_buf[0] == 'D') {
-                while (re_buf[i]>='0' && re_buf[i]<='9') {
-                    speed=speed*10+re_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
+            else if(rx_buf[0] == 'D') {
+                while (rx_buf[i]>='0' && rx_buf[i]<='9') {
+                    speed=speed*10+rx_buf[i]-'0';//将ASCLL码的字符数字转化成真实数字，存入内存进行PID
                     i++;
                     pid_set_speed(pid_speed.kp,pid_speed.ki,speed);}
             }
-
-                HAL_UARTEx_ReceiveToIdle_DMA(huart,(uint8_t*)re_buf,sizeof(re_buf));
             }
+        need_restart = 1;
     }
-
+    if (need_restart)
+    {
+        uart_rx_start((UART_ID_t)id);//按该串口自己的数组和长度重新挂DMA+空闲中断
+    }
 }
-void uart_start(const char*information, ...) {
+void uart_start( uint8_t handle,const char*information, ...) {
+    if (handle >= UART_MAX){return;}
+    UART_HandleTypeDef *huart = uart_handle[handle];
+    if (huart == NULL) {return;}
+    uint8_t *dma_buf = uart_tx_buf[handle];
     int len;
     va_list buf;
-
-    if (busy == 1) {
+    if (uart_busy[handle] == 1) {
         return;
     }
-    busy = 1;
+    uart_busy[handle] = 1;
     va_start(buf,information);
     /* 注意：这里必须用 vsnprintf 的返回值作为发送长度，
        不能用 strlen(information)，那是格式字符串本身（"%.2f,..."）的长度，
-       会把格式化后的数据截断！ */
-    len = vsnprintf(tx_buf,sizeof(tx_buf),information,buf);
+       会把格式化后的数据截断！
+       sizeof 必须作用于数组本身（uart_tx_buf[handle] 是数组，大小为 MAX），
+       不能作用于指针 dma_buf，否则 32 位下只有 4 字节，数据只剩 3 个字符。 */
+    len = vsnprintf((char *)dma_buf, sizeof(uart_tx_buf[handle]), information, buf);
     va_end(buf);
-
     if (len <= 0) {
-        busy = 0;
+        uart_busy[handle] = 0;
         return;
     }
-    if (len >= (int)sizeof(tx_buf)) {
-        len = (int)sizeof(tx_buf) - 1;   /* 超长时按缓冲区实际内容发送 */
+    if (len >= (int)sizeof(uart_tx_buf[handle])) {
+        len = (int)sizeof(uart_tx_buf[handle]) - 1;   /* 超长时按缓冲区实际内容发送 */
     }
-    if (HAL_UART_Transmit_DMA(&uart, (uint8_t *) tx_buf, (uint16_t)len) != HAL_OK) {
-        busy = 0;                        /* 启动失败要放行，否则串口从此再也发不出数据 */
+    if (HAL_UART_Transmit_DMA(huart, dma_buf, (uint16_t)len) != HAL_OK) {
+        uart_busy[handle] = 0;           /* 启动失败要放行，否则串口从此再也发不出数据 */
     }
 }
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart) {
-    if (huart->Instance == UART) {
-        busy = 0;//保证发完一包数据才能进行下一次发送，防止数据互踩
+    for (int i = 0; i < UART_MAX; i++)
+    {
+        if (uart_handle[i] == huart)
+        {
+            uart_busy[i] = 0;
+            break;
+        }
     }
 }
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
-    if (huart->Instance == U_CONTRL) {
-        __HAL_UART_CLEAR_OREFLAG(huart);//清空ore
-        HAL_UARTEx_ReceiveToIdle_DMA(huart,(uint8_t*)buf,18);//重新开始接收
-    }
+    int id = uart_get_id(huart);
+    if (id < 0){return;}
+    uart_busy[id] = 0;                //发送出错也要放行，避免发送标志永久为1
+    __HAL_UART_CLEAR_OREFLAG(huart);//清空ore
+    uart_rx_start((UART_ID_t)id);     //用该串口自己的接收数组和长度重新开始接收
 }
-
-
+void uart_rx_id(UART_ID_t id,uint8_t*buf,uint16_t size)
+{
+    (void)buf;//接收统一使用内部按串口编号分配的 uart_rx_buf[id]，不再共用外部缓冲区
+    if (id >= UART_MAX){return;}
+    UART_HandleTypeDef *huart = uart_handle[id];
+    if (huart == NULL) {return;}
+    if (size == 0 || size > UART_RX_MAX){size = UART_RX_MAX;}
+    uart_rx_size[id] = size;
+    uart_rx_start(id);
+}

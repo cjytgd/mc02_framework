@@ -11,6 +11,11 @@ int16_t gm6020_m2006_5_7[5] = {0};
 int16_t m3508_1_4[5] = {0};
 int16_t m3508_5_8[5] = {0};
 RX_DATA rx_data;
+static CAN_ID_t channel = fdcan1;
+void motor_init( CAN_ID_t ch_id)
+{
+    channel = ch_id;
+}
 void motor_set_current(Type type,uint8_t id,float current)
 {
     if (id < 0 || id > 8)
@@ -45,20 +50,24 @@ void motor_set_current(Type type,uint8_t id,float current)
         uint8_t tx_buf[8] = {0};
         tx_buf[0] = ((int16_t)current >>8) & 0xFF;
         tx_buf[1] = ((int16_t)current) & 0xFF;
-        fdcanx_send_data(&hfdcan1,id,tx_buf,8);
+
+        bsp_can_send(channel,id, tx_buf, 8);
         break;;
 
     }
 }
 void motor_send_current()
 {
-    uint8_t buf[8];
+    uint8_t buf[8] = {0};
     for (uint8_t i = 1; i <= 4;i++)
     {
         buf[(i-1) * 2] = (gm6020_m2006_1_4[i]>>8) & 0xFF;
         buf[(i-1) * 2 + 1] = gm6020_m2006_1_4[i] & 0xFF;
     }
-    fdcanx_send_data(&hfdcan1,0x1FE,buf,8);
+    if (bsp_can_check(channel) > 0)
+    {
+        bsp_can_send(channel,0x1FE,buf,8);
+    }
     for (uint8_t i = 1; i <= 3;i++)
     {
         buf[(i-1) * 2] = (gm6020_m2006_5_7[i]>>8) & 0xFF;
@@ -66,19 +75,28 @@ void motor_send_current()
         buf[6] = 0;
         buf[7] = 0;
     }
-    fdcanx_send_data(&hfdcan1,0x2FE,buf,8);
+    if (bsp_can_check(channel) > 0)
+    {
+        bsp_can_send(channel,0x2FE,buf,8);
+    }
     for (uint8_t i = 1; i <= 4;i++)
     {
         buf[(i-1) * 2] = (m3508_1_4[i]>>8) & 0xFF;
         buf[(i-1) * 2 + 1] = m3508_1_4[i]&0xFF;
     }
-    fdcanx_send_data(&hfdcan1,0x200,buf,8);
+    if (bsp_can_check(channel) > 0)
+    {
+         bsp_can_send(channel,0x200,buf,8);
+    }
     for (uint8_t i = 1; i <= 4;i++)
     {
         buf[(i-1) * 2] = (m3508_5_8[i]>>8) & 0xFF;
         buf[(i-1) * 2 + 1] = m3508_5_8[i] & 0xFF;
     }
-    fdcanx_send_data(&hfdcan1,0x1FF,buf,8);
+    if (bsp_can_check(channel) > 0)
+    {
+         bsp_can_send(channel,0x1FF,buf,8);
+    }
 }
 void motor_prase_can(uint32_t rec_id,uint8_t*Rx_data)
 {

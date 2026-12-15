@@ -187,12 +187,12 @@ void motorTask(void *argument)
   /* USER CODE BEGIN motorTask */
   /* Infinite loop */
   TickType_t xLastWakeTime = xTaskGetTickCount();
-  pid_set_angle(1.1f,0.00f,0.0f);
-  pid_set_speed(3.5344f,0.6f,0.4f);
+  pid_set_angle(5.1f,0.0f,0.0f);
+  pid_set_speed(3.5344f,0.65f,2.45f);
   for(;;)
   { contrl_check();
     contrl_update();
-    //motor_set_current(M3508,2,1000);
+    // motor_set_current(M3508,2,1000);
     switch (contrl_state)
     {
     case Offline:
@@ -203,7 +203,7 @@ void motorTask(void *argument)
       motor_set_current(M3508,2,0);
       break;
     case Normal:
-      int16_t ch =  contrl_data.ch[0];
+      int16_t ch =  contrl_getch(0);
       target_speed =  ch * 1.5f;
       float n_speed = rx_data.speed ;
       float output = pid_math_speed(target_speed,n_speed ,0.001f,0.9f);
@@ -238,7 +238,7 @@ void motorTask(void *argument)
       int16_t error =pid_angle.error;
       int8_t d = contrl_data.s2;
       int16_t contrl_speed = 1.5f;
-      uart_start("%d,%d,%d\r\n",(int16_t)current_speed,(int16_t)target_speed,(int16_t)attitude_data.yaw);
+      uart_start(UART_7,"a\r\n");
       osDelay(1);
     }
     /* USER CODE END UartTask */
@@ -260,25 +260,12 @@ void motorTask(void *argument)
     {uint32_t now = xTaskGetTickCount();
        if (now - rx_data.time > pdMS_TO_TICKS(1000)) {
          bsp_led_task(20000);
-         bsp_led_set(normal,0,250,0);
+         bsp_led_set(error,250,0,0);
        }
        else {
          bsp_led_task(2000);
          bsp_led_set(normal,0,250,0);
       }
-
-      // if (now - contrl_data.time > pdMS_TO_TICKS(1000)) {
-      //   bsp_led_task(2000);
-      //   bsp_led_set(error,250,0,0);
-      //   offline = 1;
-      //
-      // }
-      // else {
-      //   bsp_led_task(2000);
-      //   bsp_led_set(normal,0,250,0);
-      //   offline = 0;
-      // }
-
       osDelay(10);
     }
     /* USER CODE END watchDog */
@@ -299,9 +286,9 @@ void motorTask(void *argument)
     TickType_t xLastWakeTime = xTaskGetTickCount();
     for(;;)
     { IMU_GetData(&imu);
-      Attitude_Update(&imu);
-      xTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
-
+       Attitude_Update(&imu);
+       xTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
+osDelay(100);
     }
     /* USER CODE END attitideTask */
   }

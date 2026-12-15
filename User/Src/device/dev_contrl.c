@@ -5,6 +5,7 @@
 #include"stm32h7xx_hal.h"
 #include "../../Inc/device/dev_contrl.h"
 #include"usart.h"
+#include "../../Inc/bsp/bsp_uart.h"
 #include"FreeRTOS.h"
 #include"task.h"
 #define CONTRL_MIN_WIDE 10
@@ -15,8 +16,9 @@ uint16_t sum = 0;
 int16_t contrl_buf[4] = {0};
 CONTRL_DATA contrl_data;
 CONTROLL_STATE  contrl_state = Error ;
-void contrl_init(void) {
-    HAL_UARTEx_ReceiveToIdle_DMA(&huart5,(uint8_t*)buf,18);
+void contrl_init(UART_ID_t id) {
+    is_contrl[id] = 1;
+    uart_rx_id( id,buf,sizeof(buf));
 }
 void contrl_math(uint8_t* buf,uint16_t size) {
         contrl_data.ch[0] = ((int16_t)(buf[0] | (int16_t)buf[1] << 8) & 0x07FF)-1024;
@@ -29,10 +31,10 @@ void contrl_math(uint8_t* buf,uint16_t size) {
     }
 void contrl_check(void)
 {
-    // if (xTaskGetTickCount()-contrl_data.time>CONTRL_MIN_WIDE)
-    // {
-    //     contrl_state = Offline;
-    // }
+    if (xTaskGetTickCount()-contrl_data.time>CONTRL_MIN_WIDE)
+    {
+        contrl_state = Offline;
+    }
 }
 int16_t contrl_getch(int16_t channel)
 {

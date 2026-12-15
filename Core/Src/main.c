@@ -34,11 +34,12 @@
 #include "../../User/Inc/device/dev_buzzer.h"
 #include "../../User/Inc/bsp/bsp_ws2812.h"
 #include "../../User/Inc/device/dev_led.h"
+#include "../../User/Inc/alg/alg_pid.h"
 #include "../../User/Inc/bsp/bsp_uart.h"
 #include "../../User/Inc/bsp/bsp_can.h"
 #include "../../User/Inc/bsp/bsp_imu.h"
 #include "../../User/Inc/device/dev_contrl.h"
-
+#include "../../User/Inc/device/dev_motor.h"
 #include "../../User/Inc/alg/alg_attitude.h"
 //#include"FreeRTOSConfig.h"
 #include"stdio.h"
@@ -126,10 +127,17 @@ int main(void)
   /* USER CODE BEGIN 2 */
   buzzer_init();
   bsp_led_init();
-   uart_init(&huart7);
-   bsp_can_init();
   IMU_Init();
-  contrl_init();
+  //注册
+  bsp_can_register(fdcan1,&hfdcan1);
+  uart_register(UART_5,&huart5);
+  uart_register(UART_7,&huart7);
+ //上层调用
+  bsp_can_init(fdcan1);
+  motor_init(fdcan1);
+   uart_init(&huart7);
+  contrl_init(UART_5);
+  PID_Init(UART_7);
   Attitude_Init();
   /* 打印一次芯片 ID，确认 SPI 通路是否正常：正常应为 ACC=0x1E, GYRO=0x0F。
    * 注意：IMU 初始化现在是后台非阻塞的，必须等 IMU_IsReady() == 1（通常在

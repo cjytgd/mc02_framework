@@ -4,6 +4,7 @@
 
 #ifndef MC02_1_BSP_MOTOR_H
 #define MC02_1_BSP_MOTOR_H
+#include "../../Inc/bsp/bsp_can.h"
 typedef enum
 {
     GM6020,
@@ -22,5 +23,6 @@ typedef struct
 extern RX_DATA rx_data;
 void motor_set_current(Type type,uint8_t id ,float current);
 void motor_send_current();
+void motor_init(CAN_ID_t ch_id);
 void motor_prase_can(uint32_t rec_id,uint8_t*rx_data);
 #endif //MC02_1_BSP_MOTOR_H
