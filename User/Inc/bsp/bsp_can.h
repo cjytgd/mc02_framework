@@ -17,7 +17,7 @@ typedef enum
 extern volatile float count;
 int8_t bsp_can_register(CAN_ID_t ch_id,FDCAN_HandleTypeDef *hfdcan);
 int8_t bsp_can_check(CAN_ID_t ch_id);
-void bsp_can_init(CAN_ID_t ch_id);
+void bsp_can_init();
 int8_t bsp_can_send(CAN_ID_t ch_id, uint16_t id, uint8_t *data, uint32_t len);
 void can_filter_init(void);
 uint8_t fdcanx_send_data(hcan_t *hfdcan, uint16_t id, uint8_t *data, uint32_t len);

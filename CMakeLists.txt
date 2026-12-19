@@ -51,6 +51,8 @@ add_executable(${CMAKE_PROJECT_NAME}
         User/Inc/device/dev_contrl.h
         User/Src/device/dev_contrl.c
         User/Src/alg/alg_attitude.c
+        User/Inc/bsp/bsp_w25q64.h
+        User/Src/bsp/bsp_w25q64.c
 
 )
 

@@ -34,6 +34,7 @@
 #include "../../User/Inc/device/dev_contrl.h"
 #include "../../User/Inc/bsp/bsp_imu.h"
 #include "../../User/Inc/alg/alg_attitude.h"
+#include "../../User/Inc/bsp/bsp_w25q64.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -188,45 +189,46 @@ void motorTask(void *argument)
   /* Infinite loop */
   TickType_t xLastWakeTime = xTaskGetTickCount();
   pid_set_angle(5.1f,0.0f,0.0f);
-  pid_set_speed(3.5344f,0.65f,2.45f);
+  pid_set_speed(8.5344f,1.65f,2.45f);
   for(;;)
   { contrl_check();
-    contrl_update();
+     contrl_update();
+    //bsp_led_task(2000);
+    //bsp_led_set(error,250,0,0);
     // motor_set_current(M3508,2,1000);
-    switch (contrl_state)
-    {
-    case Offline:
-      bsp_led_task(2000);
-      bsp_led_set(error,250,0,0);
-      break;
-    case Error:
-      motor_set_current(M3508,2,0);
-      break;
-    case Normal:
-      int16_t ch =  contrl_getch(0);
-      target_speed =  ch * 1.5f;
-      float n_speed = rx_data.speed ;
-      float output = pid_math_speed(target_speed,n_speed ,0.001f,0.9f);
-      motor_set_current(M3508,2,output);
-      break;
-    }
-    motor_send_current();
+   switch (contrl_state)
+  {
+  case Offline:
+    bsp_led_task(2000);
+    bsp_led_set(error,250,0,0);
+    break;
+  case Error:
+    motor_set_current(GM6020,2,0);
+    break;
+  case Normal:
+    int16_t ch =  contrl_getch(0);
+    target_speed =  ch * 1.5f;
+    float n_speed = rx_data.speed ;
+    float output = pid_math_speed(target_speed,n_speed ,0.001f,0.9f);
+    motor_set_current(GM6020,1,output);
+    break;
   }
+  motor_send_current();
+   }
   xTaskDelayUntil(&xLastWakeTime,pdMS_TO_TICKS(1));
-    /* USER CODE END motorTask */
-
+  /* USER CODE END motorTask */
 }
 
-  /* USER CODE BEGIN Header_UartTask */
+/* USER CODE BEGIN Header_UartTask */
   /**
   * @brief Function implementing the myTask03 thread.
   * @param argument: Not used
   * @retval None
   */
-  /* USER CODE END Header_UartTask */
-  void UartTask(void *argument)
-  {
-    /* USER CODE BEGIN UartTask */
+/* USER CODE END Header_UartTask */
+void UartTask(void *argument)
+{
+  /* USER CODE BEGIN UartTask */
     /* Infinite loop */
     for(;;)
     {
@@ -238,22 +240,23 @@ void motorTask(void *argument)
       int16_t error =pid_angle.error;
       int8_t d = contrl_data.s2;
       int16_t contrl_speed = 1.5f;
-      uart_start(UART_7,"a\r\n");
+      uint32_t val = Read_id();
+      uart_start(UART_7,"0x%06X %d\r\n",val, contrl_getch(0)*1.5f);
       osDelay(1);
     }
-    /* USER CODE END UartTask */
-  }
+  /* USER CODE END UartTask */
+}
 
-  /* USER CODE BEGIN Header_watchDog */
+/* USER CODE BEGIN Header_watchDog */
   /**
   * @brief Function implementing the myTask04 thread.
   * @param argument: Not used
   * @retval None
   */
-  /* USER CODE END Header_watchDog */
-  void watchDog(void *argument)
-  {
-    /* USER CODE BEGIN watchDog */
+/* USER CODE END Header_watchDog */
+void watchDog(void *argument)
+{
+  /* USER CODE BEGIN watchDog */
     /* Infinite loop */
 
     for(;;)
@@ -268,19 +271,19 @@ void motorTask(void *argument)
       }
       osDelay(10);
     }
-    /* USER CODE END watchDog */
-  }
+  /* USER CODE END watchDog */
+}
 
-  /* USER CODE BEGIN Header_attitideTask */
+/* USER CODE BEGIN Header_attitideTask */
   /**
   * @brief Function implementing the myTask05 thread.
   * @param argument: Not used
   * @retval None
   */
-  /* USER CODE END Header_attitideTask */
-  void attitideTask(void *argument)
-  {
-    /* USER CODE BEGIN attitideTask */
+/* USER CODE END Header_attitideTask */
+void attitideTask(void *argument)
+{
+  /* USER CODE BEGIN attitideTask */
     /* Infinite loop */
     IMU_Data_t imu;
     TickType_t xLastWakeTime = xTaskGetTickCount();
@@ -288,13 +291,14 @@ void motorTask(void *argument)
     { IMU_GetData(&imu);
        Attitude_Update(&imu);
        xTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(1));
-osDelay(100);
+       osDelay(100);
+
     }
-    /* USER CODE END attitideTask */
-  }
+  /* USER CODE END attitideTask */
+}
 
+/* Private application code --------------------------------------------------*/
+/* USER CODE BEGIN Application */
 
-  /* Private application code --------------------------------------------------*/
-  /* USER CODE BEGIN Application */
+/* USER CODE END Application */
 
-  /* USER CODE END Application */

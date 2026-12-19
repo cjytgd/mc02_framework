@@ -19,7 +19,6 @@
 ************************************************************************
 **/
 
-extern uint8_t motor_set_uart;
 volatile float count = 0.0f;
 static FDCAN_HandleTypeDef*fdcan_handle[FDCAN_MAX]={0};
 int8_t bsp_can_register(CAN_ID_t ch_id,FDCAN_HandleTypeDef *hfdcan)
@@ -29,8 +28,8 @@ int8_t bsp_can_register(CAN_ID_t ch_id,FDCAN_HandleTypeDef *hfdcan)
 	return 0;
 
 }
-void bsp_can_init(CAN_ID_t ch_id){
-	if (ch_id >= FDCAN_MAX ){return;}
+void bsp_can_init(){
+
 	can_filter_init();
 	HAL_FDCAN_Start(fdcan_handle[fdcan1]);
 	HAL_FDCAN_ActivateNotification(fdcan_handle[fdcan1], FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);

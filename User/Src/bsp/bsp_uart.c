@@ -14,7 +14,6 @@
 #define MAX 128
 #define UART_RX_MAX 128
 char re_buf[128];//保留原有全局符号，兼容头文件/外部引用
-uint8_t motor_set_uart = 1;
 uint8_t i = 1;
 uint16_t speed = 0;
 static UART_HandleTypeDef*uart_handle[UART_MAX] ={0};
@@ -55,15 +54,15 @@ void uart_register(UART_ID_t id,UART_HandleTypeDef * huart)
     if (id >= UART_MAX){return;}
     uart_handle[id] =huart;
 }
-void uart_init(UART_HandleTypeDef * huart) {
-    int id = uart_get_id(huart);
-    if (id < 0){return;}
-    if (uart_rx_size[id] == 0)
-    {
-        uart_rx_size[id] = UART_RX_MAX;
-    }
-    uart_rx_start((UART_ID_t)id);
-}
+// void uart_init(UART_HandleTypeDef * huart) {
+//     int id = uart_get_id(huart);
+//     if (id < 0){return;}
+//     if (uart_rx_size[id] == 0)
+//     {
+//         uart_rx_size[id] = UART_RX_MAX;
+//     }
+//     uart_rx_start((UART_ID_t)id);
+// }
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
     int id = uart_get_id(huart);
     if (id < 0){return;}
