@@ -36,13 +36,13 @@
 
 ### 1.电机与遥控器闭环控制波形
 <div align="center"><img src="contrl_pid/p.png" width="80%"></div>
-
+git
 ### 2. 姿态解算
 <div align="center"><img src="contrl_pid/p2.png" width="80%"></div>
 
 ### 3. w25q64的简单数据保留
 <div align="center"><img src="contrl_pid/p3.png" width="80%"></div>
-<div align="center"><img src="contrl_pid/p3.png" width="80%"></div>
+<div align="center"><img src="contrl_pid/p4.png" width="80%"></div>
 
 
 
