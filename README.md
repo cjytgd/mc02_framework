@@ -23,7 +23,7 @@
 | **电机** | FDCAN1 |TX:PD1<br>RX:PD0<br/>|波特率：1M<br>Time Seg1:13<br>Time Seg2:2|
  | **w25q64** | OCTOSPI1 | OCTOSPIM_P1_IO1:PA7<br>OCTOSPIM_P1_IO2:PA3<br>OCTOSPIM_P1_IO3:PA1<br>OCTOSPIM_P1_IO0:PD11<br>OCTOSPIM_P1_CLK:PB2<br>OCTOSPIM_P1_NCS:PE11|分频后维持在5-10HZ最佳|
 ## 核心功能与实现思路
-1.**底层兼容串口和can通道**：bsp_can_register(CAN_ID_t ch_id,FDCAN_HandleTypeDef *hfdcan)进行can通道注册， motor_init(CAN_ID_t ch_id)进行读取,uart_register(UART_ID_t id,UART_HandleTypeDef * huart)进行串口注册，contrl_init(UART_ID_t id)进行遥控器串口选择
+1.**底层兼容串口和can通道**：bsp_can_register(CAN_ID_t ch_id,FDCAN_HandleTypeDef *hfdcan)进行can通道注册， motor_init(CAN_ID_t ch_id)进行读取,uart_register(UART_ID_t id,UART_HandleTypeDef * huart)进行串口注册，contrl_init(UART_ID_t id)进行遥控器串口选择，PID_Init(UART_ID_t id)进行参数在线改的串口选择，“P,I,D+数字”为速度环角度环参数设置，“p,i,d"则为角度环,uart_start(uint8_t handle,const char*information,...)进行数据的发送(可变参数列表）
 <div align="center"><img src="contrl_pid/p5.png" width="50%"></div>
 <div align="center"><img src="contrl_pid/p6.png" width="50%"></div>
 
