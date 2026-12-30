@@ -193,9 +193,6 @@ void motorTask(void *argument)
   for(;;)
   { contrl_check();
      contrl_update();
-    //bsp_led_task(2000);
-    //bsp_led_set(error,250,0,0);
-    // motor_set_current(M3508,2,1000);
    switch (contrl_state)
   {
   case Offline:
@@ -230,6 +227,11 @@ void UartTask(void *argument)
 {
   /* USER CODE BEGIN UartTask */
     /* Infinite loop */
+ //uint8_t buf[16] = "hello";
+  uint8_t rx_buf[16] = {0};
+  int8_t write_ret = w25q64_erase_sector(0x000000);
+  write_ret = w25q64_writepage(0x000000, buf, sizeof(buf));
+ int8_t read_ret = w25q64_readpage(0x000000,(uint8_t*)rx_buf,sizeof(rx_buf));
     for(;;)
     {
       uint16_t current_me_angle = rx_data.me_angle;
@@ -241,7 +243,7 @@ void UartTask(void *argument)
       int8_t d = contrl_data.s2;
       int16_t contrl_speed = 1.5f;
       uint32_t val = Read_id();
-      uart_start(UART_7,"0x%06X %d\r\n",val, contrl_getch(0)*1.5f);
+      uart_start(UART_7,"%s\r\n",rx_buf);
       osDelay(1);
     }
   /* USER CODE END UartTask */
